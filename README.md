@@ -1,52 +1,106 @@
 # Huddleloom
 
-Huddleloom is an action-first meeting intelligence workspace. Drop a recording or paste a transcript; it produces a readable meeting map with decisions, action items, owners, dates, risks, and a retained source transcript.
+> Meetings end. The useful part should not disappear with them.
+
+Huddleloom is a small meeting intelligence app built around a simple idea: a transcript is not the final output of a meeting. The final output is what the team decided, who is doing what next, and what could still get in the way.
+
+Give it a recording or a transcript and it turns the conversation into a Meeting Map: a short recap, decisions, action items, owners, due dates, risks, and the original transcript for context.
 
 ![Huddleloom interface](public/preview.svg)
 
-## Why it stands out
+## What it does
 
-- A distinct editorial interface: ink, parchment, coral, and chartreuse rather than a generic dashboard.
-- Audio transcription via OpenAI's `gpt-4o-mini-transcribe` when configured.
-- Structured AI analysis using the Responses API, with deliberate guardrails against invented decisions, people, or dates.
-- A graceful local transcript mode, useful for demos and development without an API key.
-- Persistent local archive stored in `data/meetings.json` (ignored by Git to keep meeting content private).
-- Zero third-party runtime dependencies. The app runs with Node 20+.
+- Accepts MP3, M4A, and WAV meeting recordings (up to 25 MB).
+- Transcribes audio with OpenAI when an API key is configured.
+- Distils a transcript into a concise overview, decisions, next moves, and risks.
+- Keeps a local archive so earlier meeting maps can be reopened or removed.
+- Lets you paste a transcript directly, which is handy for testing, demos, and notes taken elsewhere.
 
-## Run locally
+The interface deliberately avoids the usual dashboard look. It uses a quieter editorial layout - ink, paper, coral, and a small hit of chartreuse - so the information feels like a working brief rather than another pile of cards.
 
-1. Copy `.env.example` to `.env`.
-2. For AI transcription and summaries, set `OPENAI_API_KEY` in `.env`. Leave it blank to use local transcript mode.
-3. Run `npm start`.
-4. Open `http://localhost:4173`.
+## Running it locally
 
-## Demo path
+You only need Node.js 20 or later.
 
-For a deterministic demo, paste a short transcript into **Transcript Lab**, give it a title, and choose **weave the meeting**. The app will create a saved Meeting Map. With an API key, show the same flow with an MP3, WAV, or M4A recording to demonstrate transcription first.
-
-Example transcript:
-
-> Maya: We agreed to ship the onboarding refresh next Thursday. Arjun will finish the empty states by Tuesday. I will share the final copy with the team on Monday. The remaining risk is legal approval for the new claims; Priya will follow up with Legal tomorrow.
-
-## Architecture
-
-```text
-Browser UI -> Node HTTP server -> OpenAI Transcription API (optional)
-                              -> OpenAI Responses API (optional)
-                              -> local JSON meeting archive
+```bash
+git clone <your-repository-url>
+cd meeting-summarizer
+copy .env.example .env
+npm start
 ```
 
-The backend owns the API key and validates request size. The summary prompt requests strict JSON and explicitly prohibits invented facts. If no API key is present, a deterministic local extractor identifies likely decision, action, and risk language.
+Open [http://localhost:4173](http://localhost:4173) in your browser.
 
-## Project structure
+### Using OpenAI
 
-```text
-public/       interface assets
-server.js     HTTP API, storage, transcription, and summarization logic
-data/         runtime meeting archive (created automatically)
-.env.example  configuration reference
+Open `.env` and add your key:
+
+```env
+OPENAI_API_KEY=your_key_here
 ```
 
-## Notes for production
+With a valid, funded OpenAI API project, Huddleloom will use:
 
-Use a database and object storage for recordings, user authentication, encrypted secrets, background jobs for longer audio, and an authorization layer before deploying. The 25 MB request limit is intentional for a compact interview project.
+- `gpt-4o-mini-transcribe` for speech-to-text
+- `gpt-4.1-mini` to structure the meeting map
+
+If no key is configured, pasted transcripts still work in local mode. Local mode uses a lightweight rule-based pass to identify likely decisions, tasks, and risks; it is intentionally a fallback, not a replacement for the AI path.
+
+## A quick test
+
+Paste the following into **Transcript Lab** and select **weave the meeting**:
+
+```text
+Maya: We agreed to ship the onboarding refresh next Thursday.
+Arjun: I will complete the empty states by Tuesday.
+Maya: I will share final copy with the team on Monday.
+Priya: Legal approval for the new claims is still the main risk. I will follow up tomorrow.
+```
+
+You should see the launch decision, two assigned tasks, and the legal-approval risk reflected in the Meeting Map.
+
+## Project layout
+
+```text
+public/
+  index.html       The app shell
+  styles.css       Visual system and responsive layout
+  app.js           Browser-side interaction and rendering
+  preview.svg      README preview image
+server.js          HTTP server, API routes, local storage, AI integration
+data/              Created at runtime; contains private local meeting records
+.env.example       Configuration template - never put a real key here
+```
+
+There are no runtime packages to install. The app uses Node's built-in HTTP server and browser APIs, keeping the project easy to inspect and run.
+
+## How the flow works
+
+```text
+audio file or pasted transcript
+            |
+            v
+     transcript generation
+            |
+            v
+  structured meeting analysis
+            |
+            v
+  saved Meeting Map in local archive
+```
+
+The backend owns the API key; it is never sent to the browser. Meeting records are saved in `data/meetings.json`, which is excluded from Git so actual meeting content does not end up in the repository.
+
+## Design and implementation notes
+
+The summary prompt asks for strict JSON and specifically instructs the model not to invent decisions, commitments, people, or dates. When the meeting does not state an owner or deadline, the UI shows `Unassigned` or `Not set` instead of pretending to know.
+
+For a production version, I would move recordings and meeting records to managed storage, add sign-in and access control, process longer recordings in the background, and introduce a database. Those pieces are deliberately out of scope here so the core workflow stays transparent and runnable.
+
+## Demo checklist
+
+1. Start with the empty archive.
+2. Paste the sample transcript or upload a short recording.
+3. Show the generated decision, tasks, and risk.
+4. Open the source transcript from the Meeting Map.
+5. Refresh the page to show that the meeting remains in the archive.
